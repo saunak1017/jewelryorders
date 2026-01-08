@@ -1,0 +1,122 @@
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
+import type { DraftState, Item, StoneBreakdownRow } from "../lib/types";
+
+export function PublicPage() {
+  const { slug } = useParams();
+  const [data, setData] = useState<DraftState | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        setErr(null);
+        const res = await fetch(`/api/orders/${slug}`);
+        if (!res.ok) throw new Error(await res.text());
+        const json = await res.json();
+        if (!cancelled) setData(json as DraftState);
+      } catch (e: any) {
+        if (!cancelled) setErr(e?.message ?? "Failed to load.");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  const headerLine = useMemo(() => {
+    if (!data?.preparer) return "";
+    return `589 5th Ave, Suite 1107, New York, NY 10017 | ${data.preparer.email} | 212-593-2750 - Ext. ${data.preparer.ext}`;
+  }, [data]);
+
+  if (err) {
+    return <div style={{ padding: 24, color: "#b91c1c" }}>{err}</div>;
+  }
+  if (!data) {
+    return <div style={{ padding: 24, color: "#334155" }}>Loading…</div>;
+  }
+
+  const showColorClarity = data.sourceType === "Bombay";
+
+  return (
+    <div style={{ background: "#ffffff", minHeight: "100vh", color: "#0b1220" }}>
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: 22 }}>
+        <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 6px" }}>
+          <img src="/company-logo.png" alt="Company Logo" style={{ maxHeight: 72, width: "auto" }} />
+        </div>
+
+        <div style={{ textAlign: "center", color: "#334155", fontSize: 13, marginBottom: 14 }}>
+          {headerLine}
+        </div>
+
+        {(data.preparedFor || data.request) && (
+          <div style={{
+            border: "1px solid #e2e8f0",
+            borderRadius: 12,
+            padding: 14,
+            marginBottom: 14,
+            background: "#f8fafc"
+          }}>
+            {data.preparedFor && (<div style={{ marginBottom: 6 }}><b>Prepared For:</b> {data.preparedFor}</div>)}
+            {data.request && (<div><b>Request:</b> {data.request}</div>)}
+          </div>
+        )}
+
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
+          {data.items.map((it: Item) => (
+            <div key={it.id} style={{
+              border: "1px solid #e2e8f0",
+              borderRadius: 14,
+              overflow:"hidden",
+              background:"#ffffff"
+            }}>
+              <div style={{ aspectRatio:"1 / 1", background:"#f1f5f9", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                {it.imageDataUrl ? (
+                  <img src={it.imageDataUrl} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
+                ) : (
+                  <div style={{ color:"#64748b", fontSize:12 }}>Image not provided</div>
+                )}
+              </div>
+
+              <div style={{ padding: 12 }}>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{it.styleNumber}</div>
+
+                <div style={{ display:"flex", gap:8, flexWrap:"wrap", fontSize: 12, color:"#334155", marginBottom: 8 }}>
+                  {it.category && <span><b>Category:</b> {it.category}</span>}
+                  {it.metal && <span><b>Metal:</b> {it.metal}</span>}
+                  {showColorClarity && it.color && <span><b>Color:</b> {it.color}</span>}
+                  {showColorClarity && it.clarity && <span><b>Clarity:</b> {it.clarity}</span>}
+                  {it.totalWeight && <span><b>Total Wt:</b> {it.totalWeight}</span>}
+                </div>
+
+                {it.stoneBreakdown?.length ? (
+                  <div style={{ fontSize: 12, color:"#0b1220", marginBottom: 8 }}>
+                    <b>Stone Breakdown</b>
+                    <ul style={{ margin:"6px 0 0 18px", padding:0, color:"#334155" }}>
+                      {it.stoneBreakdown.map((r: StoneBreakdownRow, idx: number) => (
+                        <li key={idx}>
+                          {(r.shape || "Stone")} {r.pcs ? `— ${r.pcs} pcs` : ""}{r.cts ? ` — ${r.cts}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+
+                <div style={{ display:"flex", justifyContent:"space-between", gap:10, alignItems:"baseline" }}>
+                  <div style={{ fontSize: 12, color:"#64748b" }}>{it.descriptionRaw}</div>
+                </div>
+
+                <div style={{ marginTop: 10, fontWeight: 800, fontSize: 15 }}>
+                  {it.priceOut ?? ""}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop: 14, fontSize: 12, color: "#64748b", textAlign: "center" }}>
+          Generated by Shivani Gems internal tool
+        </div>
+      </div>
+    </div>
+  );
+}
