@@ -1,4 +1,3 @@
-\
 import type { StoneBreakdownRow } from "./types";
 
 const CATEGORY_WORDS = [
